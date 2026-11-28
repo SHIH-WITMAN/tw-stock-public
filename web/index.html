@@ -32,7 +32,7 @@
       <div class="panel">
         <div class="panel-title">
           <span class="row">
-            <span>比較標的（單次上限 9 檔含大盤）</span>
+            <span>比較標的（單次上限 8 檔，固定含大盤基準）</span>
             <span id="selected-counter" class="muted" style="font-weight:400"></span>
           </span>
           <span class="row">
@@ -43,13 +43,10 @@
           </span>
         </div>
 
-        <!-- Single-Line Compact Selected Chips Bar + Market Toggle + Clear -->
+        <!-- Single-Line Compact Selected Chips Bar + Clear -->
         <div class="selected-bar selected-bar-inline">
           <div id="selected-chips" class="chips-list"></div>
           <div class="row selected-bar-actions">
-            <label class="row muted" style="gap:4px">
-              <input id="include-market" type="checkbox" checked> 加入大盤
-            </label>
             <button id="btn-clear" class="btn btn-sm" type="button">清除</button>
           </div>
         </div>
@@ -119,15 +116,25 @@
             <span id="etf-asof-badge" class="muted" style="font-weight:400"></span>
           </span>
           <span class="row">
+            <span class="etf-view-toggle" role="tablist" aria-label="ETF 表格檢視模式">
+              <button id="etf-view-rolling" class="btn btn-sm active" type="button" data-etf-view="rolling">滾動區間</button>
+              <button id="etf-view-annual" class="btn btn-sm" type="button" data-etf-view="annual">歷年年度</button>
+            </span>
             <select id="etf-cat-filter" class="select">
               <option value="all">全部 ETF</option>
               <option value="tw_equity">台股股票型</option>
+              <option value="leveraged">槓桿ETF</option>
               <option value="foreign_equity">國外成分股</option>
               <option value="bond">債券型</option>
             </select>
             <select id="etf-sort" class="select">
-              <option value="1y" selected>近 1 年含息降冪（預設）</option>
+              <option value="1m" selected>近 1 月含息降冪（預設）</option>
+              <option value="3m">近 3 月含息降冪</option>
+              <option value="6m">近 6 月（半年）含息降冪</option>
               <option value="ytd">今年以來含息降冪</option>
+              <option value="1y">近 1 年含息降冪</option>
+              <option value="3y">近 3 年含息降冪</option>
+              <option value="5y">近 5 年含息降冪</option>
               <option value="wins">勝大盤次數降冪</option>
               <option value="ticker">代號升冪</option>
             </select>

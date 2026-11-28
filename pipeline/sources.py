@@ -27,6 +27,14 @@ def _classify_security(code, name, market):
             'benchmark_eligible': True,
             'has_price_limit': True,
         }
+    if code.endswith(('L', 'R')) or any(k in name for k in ('正2', '反1', '槓桿', '反向')):
+        return {
+            'type': 'ETF',
+            'category': 'leveraged',
+            'category_label': '槓桿ETF',
+            'benchmark_eligible': True,
+            'has_price_limit': False,
+        }
     if code.endswith('B') or any(k in name for k in ('債', '公債', '公司債', '金融債')):
         return {
             'type': 'ETF',
@@ -176,7 +184,7 @@ class OfficialStore:
                 for row in twse_rows:
                     code = str(row.get('Code') or '').strip().upper()
                     name = str(row.get('Name') or '').strip()
-                    if not code or not name or len(code) < 4 or code.endswith(('R', 'L')):
+                    if not code or not name or len(code) < 4 or (code.endswith(('R', 'L')) and not code.startswith('00')):
                         continue
                     d = engine.parse_date(row.get('Date'))
                     c = engine.safe_float(row.get('ClosingPrice'))
@@ -194,7 +202,7 @@ class OfficialStore:
                 for row in tpex_rows:
                     code = str(row.get('SecuritiesCompanyCode') or '').strip().upper()
                     name = str(row.get('CompanyName') or '').strip()
-                    if not code or not name or len(code) < 4 or len(code) > 6 or code.endswith(('R', 'L')):
+                    if not code or not name or len(code) < 4 or len(code) > 6 or (code.endswith(('R', 'L')) and not code.startswith('00')):
                         continue
                     d = engine.parse_date(row.get('Date'))
                     c = engine.safe_float(row.get('Close'))

@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 import unittest
 from pipeline import engine
+from pipeline.sources import _classify_security
 
 
 def make_calendar(start_d, count):
@@ -136,6 +137,29 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(res['div_count'], 0)
         self.assertAlmostEqual(res['tri'][1], 100.0, places=4)
         self.assertAlmostEqual(res['pri'][1], 100.0, places=4)
+
+    def test_rolling_returns_include_1m_and_3m_and_classify_leveraged_etf(self):
+        cal = [
+            date(2021, 11, 26),
+            date(2023, 11, 27),
+            date(2025, 11, 27),
+            date(2026, 5, 27),
+            date(2026, 8, 27),
+            date(2026, 10, 27),
+            date(2026, 11, 27),
+        ]
+        tri = [50.0, 80.0, 100.0, 105.0, 110.0, 115.0, 121.0]
+        rolling = engine.compute_rolling_returns(tri, [], cal, as_of=date(2026, 11, 27))
+        self.assertAlmostEqual(rolling['1m'], round((121.0 / 115.0 - 1.0) * 100.0, 2), places=2)
+        self.assertAlmostEqual(rolling['3m'], 10.0, places=2)
+        self.assertAlmostEqual(rolling['6m'], round((121.0 / 105.0 - 1.0) * 100.0, 2), places=2)
+        self.assertAlmostEqual(rolling['1y'], 21.0, places=2)
+        self.assertAlmostEqual(rolling['3y'], 51.25, places=2)
+        self.assertAlmostEqual(rolling['5y'], 142.0, places=2)
+        info = _classify_security('00631L', '元大台灣50正2', 'TWSE')
+        self.assertEqual(info['category'], 'leveraged')
+        self.assertEqual(info['category_label'], '槓桿ETF')
+        self.assertFalse(info['has_price_limit'])
 
 
 if __name__ == '__main__':

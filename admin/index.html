@@ -193,6 +193,7 @@
         <select id="add-default-cat">
           <option value="auto">自動依名稱判斷分類</option>
           <option value="tw_equity">台股股票型 ETF</option>
+          <option value="leveraged">槓桿 ETF</option>
           <option value="foreign_equity">國外成分股 ETF</option>
           <option value="bond">債券型 ETF</option>
           <option value="tw_stock">台股權值股</option>
@@ -211,6 +212,7 @@
           </select>
           <select id="man-cat">
             <option value="tw_equity">台股股票型 ETF</option>
+            <option value="leveraged">槓桿 ETF</option>
             <option value="foreign_equity">國外成分股 ETF</option>
             <option value="bond">債券型 ETF</option>
             <option value="tw_stock">台股權值股</option>
@@ -228,6 +230,7 @@
           <select id="pool-cat-filter">
             <option value="all">全部類別</option>
             <option value="tw_equity">台股股票型 ETF</option>
+            <option value="leveraged">槓桿 ETF</option>
             <option value="foreign_equity">國外成分股 ETF</option>
             <option value="bond">債券型 ETF</option>
             <option value="tw_stock">台股權值股</option>
@@ -353,6 +356,7 @@
         const sel = document.createElement('select');
         for (const [val, lbl] of [
           ['tw_equity', '台股股票型 ETF'],
+          ['leveraged', '槓桿 ETF'],
           ['foreign_equity', '國外成分股 ETF'],
           ['bond', '債券型 ETF'],
           ['tw_stock', '台股權值股'],

@@ -477,6 +477,42 @@ th, td {
   white-space: nowrap;
   font-size: 0.82rem;
 }
+#tab-etf th, #tab-etf td {
+  padding: 7px 8px;
+  font-size: 0.82rem;
+}
+.etf-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+.etf-view-toggle .btn {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+.etf-view-toggle .btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+#tab-etf th.th-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+#tab-etf th.th-sortable:hover {
+  color: var(--text);
+}
+#tab-etf th.th-sorted {
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+#tab-etf td.td-sorted {
+  background: rgba(56, 189, 248, 0.08);
+}
 th:nth-child(1), td:nth-child(1) { text-align: center; width: 48px; }
 th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { text-align: left; }
 th { color: var(--muted); font-weight: 600; background: var(--surface-alt); }

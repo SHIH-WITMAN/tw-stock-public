@@ -78,6 +78,7 @@ def _synthetic_dataset(universe, years=5):
         phase = (idx + 1) * 0.7
         annual_drift = {
             'tw_equity': 0.00048 + (idx % 5) * 0.00006,
+            'leveraged': 0.00080 + (idx % 3) * 0.00008,
             'foreign_equity': 0.00055 + (idx % 3) * 0.00008,
             'bond': 0.00008 + (idx % 2) * 0.00003,
             'tw_stock': 0.00052 + (idx % 4) * 0.00009,
@@ -474,9 +475,14 @@ def main():
         import shutil
         v_root = Path(args.out) / 'v'
         if v_root.exists():
-            dirs = sorted([d for d in v_root.iterdir() if d.is_dir()], key=lambda d: d.name)
+            current_ver = manifest['version']
+            dirs = sorted(
+                [d for d in v_root.iterdir() if d.is_dir()],
+                key=lambda d: (d.name == current_ver, d.stat().st_mtime, d.name),
+            )
             for old_dir in dirs[:-args.keep_versions]:
-                shutil.rmtree(old_dir, ignore_errors=True)
+                if old_dir.name != current_ver:
+                    shutil.rmtree(old_dir, ignore_errors=True)
     print(json.dumps({
         'status': 'OK',
         'version': manifest['version'],

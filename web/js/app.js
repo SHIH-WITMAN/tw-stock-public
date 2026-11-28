@@ -13,6 +13,7 @@ import { TrendChart } from './chart.js';
 const STORAGE_KEY = 'tw_stock_public_picks_v1';
 const CATEGORY_GROUPS = [
   { key: 'tw_equity', label: '台股股票型 ETF' },
+  { key: 'leveraged', label: '槓桿ETF' },
   { key: 'foreign_equity', label: '國外成分股 ETF' },
   { key: 'bond', label: '債券型 ETF' },
   { key: 'tw_stock', label: '台股權值股' },
@@ -35,6 +36,7 @@ const state = {
   focused: new Set(),
   theme: 'light',
   activeTab: 'trend',
+  etfView: 'rolling',
   drawerOpen: true,
   drawerCat: 'tw_equity',
   snapshotMode: null,
@@ -110,7 +112,7 @@ function loadLocalPicks(validSet) {
     if (!raw || !Array.isArray(raw.selected)) return;
     const clean = raw.selected.filter((t) => validSet.has(t)).slice(0, MAX_SERIES - 1);
     if (clean.length) state.selected = clean;
-    if (typeof raw.includeMarket === 'boolean') state.includeMarket = raw.includeMarket;
+    state.includeMarket = true;
     if (raw.mode === 'price_only' || raw.mode === 'total_return') state.mode = raw.mode;
     if (Array.isArray(raw.btSelected)) {
       const cleanBt = raw.btSelected.filter((t) => validSet.has(t));
@@ -155,27 +157,6 @@ function renderSelectedChips(byCode) {
   const box = document.getElementById('selected-chips');
   box.textContent = '';
 
-  if (state.includeMarket) {
-    const mPill = el('button', {
-      type: 'button',
-      class: 'sel-pill market-pill',
-      title: `點擊取消 ${state.mode === 'price_only' ? '加權股價指數' : '加權報酬指數'}`,
-    });
-    mPill.appendChild(el('code', {}, 'TAIEX'));
-    mPill.appendChild(el('span', {}, '大盤'));
-    mPill.appendChild(el('span', { class: 'pill-x' }, '✕'));
-    mPill.addEventListener('click', () => {
-      state.includeMarket = false;
-      document.getElementById('include-market').checked = false;
-      if (state.benchmark === MARKET_TICKER) state.benchmark = state.selected[0] || '';
-      state.focused.clear();
-      saveLocalPicks();
-      renderPicker();
-      updateChart();
-    });
-    box.appendChild(mPill);
-  }
-
   for (const code of state.selected) {
     const meta = byCode.get(code);
     const pill = el('button', {
@@ -189,8 +170,8 @@ function renderSelectedChips(byCode) {
     box.appendChild(pill);
   }
 
-  if (!state.includeMarket && state.selected.length === 0) {
-    box.appendChild(el('span', { class: 'muted' }, '尚未選取標的（請由下方分類卡片或右上角快速組合點選）'));
+  if (state.selected.length === 0) {
+    box.appendChild(el('span', { class: 'muted' }, '尚未選取比較個股／ETF（大盤預設固定顯示於下方，請由下方點選加入）'));
   }
 }
 
@@ -324,9 +305,13 @@ function renderPicker() {
 function renderTrendOutput() {
   const computed = state.lastComputed;
   if (!computed) return;
-  const ordered = orderCards(computed.series, state.benchmark);
+  const orderedBase = orderCards(computed.series, state.benchmark);
+  const marketIdx = orderedBase.findIndex((s) => s.is_market);
+  const ordered = marketIdx > 0
+    ? [orderedBase[marketIdx], ...orderedBase.slice(0, marketIdx), ...orderedBase.slice(marketIdx + 1)]
+    : orderedBase;
   const allTickers = ordered.map((s) => s.ticker);
-  const colors = assignColors(ordered, state.benchmark, state.theme);
+  const colors = assignColors(ordered, MARKET_TICKER, state.theme);
   const benchObj = ordered.find((s) => s.ticker === state.benchmark) || null;
 
   const visibleSeries = state.focused.size > 0
@@ -812,19 +797,38 @@ function renderEtfTable() {
     .filter((i) => i.type === 'ETF' && (cat === 'all' || i.category === cat))
     .map((i) => ({ ...i, is_benchmark: false }));
 
+  const rollingKeys = ['1m', '3m', '6m', 'ytd', '1y', '3y', '5y'];
+  const rollingLabels = {
+    '1m': '近 1 月',
+    '3m': '近 3 月',
+    '6m': '近 6 月',
+    ytd: '今年以來',
+    '1y': '近 1 年',
+    '3y': '近 3 年',
+    '5y': '近 5 年',
+  };
+
+  document.querySelectorAll('[data-etf-view]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.etfView === state.etfView);
+  });
+
   const bench = state.catalog.benchmark ? { ...state.catalog.benchmark, is_benchmark: true } : null;
-  if (bench && (sortBy === '1y' || sortBy === 'ytd')) {
+  const rankByReturn = rollingKeys.includes(sortBy);
+  if (bench && rankByReturn) {
     rows.push(bench);
   }
 
   rows = [...rows].sort((a, b) => {
-    if (sortBy === '1y') return (b.rolling?.['1y'] ?? -Infinity) - (a.rolling?.['1y'] ?? -Infinity);
-    if (sortBy === 'ytd') return (b.rolling?.ytd ?? -Infinity) - (a.rolling?.ytd ?? -Infinity);
-    if (sortBy === 'wins') return (b.beat_wins ?? -1) - (a.beat_wins ?? -1) || (b.rolling?.['1y'] ?? -Infinity) - (a.rolling?.['1y'] ?? -Infinity);
+    if (rankByReturn) {
+      return (b.rolling?.[sortBy] ?? -Infinity) - (a.rolling?.[sortBy] ?? -Infinity);
+    }
+    if (sortBy === 'wins') {
+      return (b.beat_wins ?? -1) - (a.beat_wins ?? -1) || (b.rolling?.['1y'] ?? -Infinity) - (a.rolling?.['1y'] ?? -Infinity);
+    }
     return a.ticker.localeCompare(b.ticker);
   });
 
-  if (bench && sortBy !== '1y' && sortBy !== 'ytd') {
+  if (bench && !rankByReturn) {
     rows.unshift(bench);
   }
 
@@ -834,17 +838,48 @@ function renderEtfTable() {
   const priceColLabel = shortDate ? `收盤 (${shortDate})` : '最新收盤';
   const thead = document.createElement('thead');
   const hr = document.createElement('tr');
-  for (const label of ['排名', '代號', '名稱', '類別', priceColLabel, '今年以來', '近 1 年', '勝大盤', ...years.map((y) => `${y} 年`)]) {
-    hr.appendChild(el('th', {}, label));
+  const makeTh = (label, sortKey = null) => {
+    const isSorted = sortKey && sortBy === sortKey;
+    const arrow = isSorted ? (sortKey === 'ticker' ? ' ▲' : ' ▼') : '';
+    const cls = [sortKey ? 'th-sortable' : '', isSorted ? 'th-sorted' : ''].filter(Boolean).join(' ');
+    const th = el('th', cls ? { class: cls } : {}, `${label}${arrow}`);
+    if (sortKey) {
+      th.title = `點擊依「${label}」排序`;
+      th.addEventListener('click', () => {
+        document.getElementById('etf-sort').value = sortKey;
+        if (rollingKeys.includes(sortKey)) state.etfView = 'rolling';
+        else if (sortKey === 'wins') state.etfView = 'annual';
+        renderEtfTable();
+      });
+    }
+    return th;
+  };
+
+  hr.appendChild(makeTh('排名'));
+  hr.appendChild(makeTh('代號', 'ticker'));
+  hr.appendChild(makeTh('名稱'));
+  hr.appendChild(makeTh('類別'));
+  hr.appendChild(makeTh(priceColLabel));
+
+  if (state.etfView === 'rolling') {
+    for (const k of rollingKeys) {
+      hr.appendChild(makeTh(rollingLabels[k], k));
+    }
+  } else {
+    hr.appendChild(makeTh('勝大盤', 'wins'));
+    for (const y of years) {
+      hr.appendChild(makeTh(`${y} 年`));
+    }
   }
   thead.appendChild(hr);
   table.appendChild(thead);
 
   const tbody = document.createElement('tbody');
-  const fmtCell = (val) => {
-    if (val === null || val === undefined) return el('td', { class: 'num-flat' }, '—');
+  const fmtCell = (val, isSortedCol = false) => {
+    const sortCls = isSortedCol ? ' td-sorted' : '';
+    if (val === null || val === undefined) return el('td', { class: `num-flat${sortCls}` }, '—');
     const cls = val > 0 ? 'num-pos' : val < 0 ? 'num-neg' : 'num-flat';
-    return el('td', { class: cls }, `${val > 0 ? '+' : ''}${val.toFixed(2)}%`);
+    return el('td', { class: `${cls}${sortCls}` }, `${val > 0 ? '+' : ''}${val.toFixed(2)}%`);
   };
 
   let rankNum = 0;
@@ -854,18 +889,22 @@ function renderEtfTable() {
       const rTd = el('td', { class: 'rank-cell' });
       rTd.appendChild(el('span', { class: 'bench-pill' }, '基準'));
       tr.appendChild(rTd);
-      tr.appendChild(el('td', {}, item.ticker));
+      tr.appendChild(el('td', sortBy === 'ticker' ? { class: 'td-sorted' } : {}, item.ticker));
       tr.appendChild(el('td', {}, `★ ${item.name}`));
       tr.appendChild(el('td', { class: 'muted' }, item.category_label || '大盤對照'));
       const idxText = item.last_close != null ? `${Number(item.last_close).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—';
       tr.appendChild(el('td', {}, idxText));
-      tr.appendChild(fmtCell(item.rolling?.ytd));
-      tr.appendChild(fmtCell(item.rolling?.['1y']));
-      tr.appendChild(el('td', { class: 'num-flat' }, '基準線'));
-      const bByY = new Map((item.calendar_returns || []).map((r) => [r.year, r]));
-      for (const y of years) {
-        const rec = bByY.get(y);
-        tr.appendChild(fmtCell(rec ? rec.total_ret_pct : null));
+      if (state.etfView === 'rolling') {
+        for (const k of rollingKeys) {
+          tr.appendChild(fmtCell(item.rolling?.[k], sortBy === k));
+        }
+      } else {
+        tr.appendChild(el('td', { class: `num-flat${sortBy === 'wins' ? ' td-sorted' : ''}` }, '基準線'));
+        const bByY = new Map((item.calendar_returns || []).map((r) => [r.year, r]));
+        for (const y of years) {
+          const rec = bByY.get(y);
+          tr.appendChild(fmtCell(rec ? rec.total_ret_pct : null));
+        }
       }
       tbody.appendChild(tr);
       continue;
@@ -874,22 +913,26 @@ function renderEtfTable() {
     rankNum += 1;
     const tr = document.createElement('tr');
     tr.appendChild(el('td', { class: 'rank-cell' }, String(rankNum)));
-    tr.appendChild(el('td', {}, item.ticker));
+    tr.appendChild(el('td', sortBy === 'ticker' ? { class: 'td-sorted' } : {}, item.ticker));
     tr.appendChild(el('td', {}, item.name));
     tr.appendChild(el('td', { class: 'muted' }, item.category_label));
     const pxText = item.last_close != null ? Number(item.last_close).toFixed(2) : '—';
     tr.appendChild(el('td', {}, pxText));
-    tr.appendChild(fmtCell(item.rolling?.ytd));
-    tr.appendChild(fmtCell(item.rolling?.['1y']));
-    const winText = item.comparable_years != null
-      ? `${item.beat_wins ?? 0} / ${item.comparable_years}`
-      : '—';
-    tr.appendChild(el('td', { class: 'num-flat' }, winText));
+    if (state.etfView === 'rolling') {
+      for (const k of rollingKeys) {
+        tr.appendChild(fmtCell(item.rolling?.[k], sortBy === k));
+      }
+    } else {
+      const winText = item.comparable_years != null
+        ? `${item.beat_wins ?? 0} / ${item.comparable_years}`
+        : '—';
+      tr.appendChild(el('td', { class: `num-flat${sortBy === 'wins' ? ' td-sorted' : ''}` }, winText));
 
-    const byY = new Map((item.calendar_returns || []).map((r) => [r.year, r]));
-    for (const y of years) {
-      const rec = byY.get(y);
-      tr.appendChild(fmtCell(rec ? rec.total_ret_pct : null));
+      const byY = new Map((item.calendar_returns || []).map((r) => [r.year, r]));
+      for (const y of years) {
+        const rec = byY.get(y);
+        tr.appendChild(fmtCell(rec ? rec.total_ret_pct : null));
+      }
     }
     tbody.appendChild(tr);
   }
@@ -1060,16 +1103,6 @@ function bindControls() {
     renderCategoryDrawer();
   });
 
-  document.getElementById('include-market').addEventListener('change', (e) => {
-    state.includeMarket = e.target.checked;
-    const maxT = MAX_SERIES - (state.includeMarket ? 1 : 0);
-    if (state.selected.length > maxT) state.selected = state.selected.slice(0, maxT);
-    state.benchmark = state.includeMarket ? MARKET_TICKER : (state.benchmark === MARKET_TICKER ? '' : state.benchmark);
-    state.focused.clear();
-    saveLocalPicks();
-    renderPicker();
-    updateChart();
-  });
   document.getElementById('btn-clear').addEventListener('click', () => {
     state.selected = [];
     state.focused.clear();
@@ -1085,12 +1118,11 @@ function bindControls() {
     e.target.value = '';
     if (!p) return;
     const validSet = new Set(state.catalog.items.map((i) => i.ticker));
-    state.includeMarket = p.include_market !== false;
-    state.selected = p.tickers.filter((t) => validSet.has(t)).slice(0, MAX_SERIES - (state.includeMarket ? 1 : 0));
-    state.benchmark = state.includeMarket ? MARKET_TICKER : (state.selected[0] || '');
+    state.includeMarket = true;
+    state.selected = p.tickers.filter((t) => validSet.has(t)).slice(0, MAX_SERIES - 1);
+    state.benchmark = MARKET_TICKER;
     state.focused.clear();
     state.allowAutoAlign = true;
-    document.getElementById('include-market').checked = state.includeMarket;
     saveLocalPicks();
     renderPicker();
     updateChart();
@@ -1158,8 +1190,22 @@ function bindControls() {
   document.getElementById('btn-share-latest').addEventListener('click', () => copyShare(false));
   document.getElementById('btn-share-snap').addEventListener('click', () => copyShare(true));
 
+  document.querySelectorAll('[data-etf-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.etfView = btn.dataset.etfView;
+      renderEtfTable();
+    });
+  });
   document.getElementById('etf-cat-filter').addEventListener('change', renderEtfTable);
-  document.getElementById('etf-sort').addEventListener('change', renderEtfTable);
+  document.getElementById('etf-sort').addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (['1m', '3m', '6m', 'ytd', '1y', '3y', '5y'].includes(v)) {
+      state.etfView = 'rolling';
+    } else if (v === 'wins') {
+      state.etfView = 'annual';
+    }
+    renderEtfTable();
+  });
   window.addEventListener('resize', () => {
     if (state.activeTab === 'trend') renderTrendOutput();
   });
@@ -1213,17 +1259,17 @@ async function init() {
   const shared = decodeShareParams(window.location.search, validSet);
   if (shared) {
     state.selected = shared.tickers;
-    state.includeMarket = shared.includeMarket;
+    state.includeMarket = true;
     state.mode = shared.mode;
-    state.benchmark = shared.benchmark;
+    state.benchmark = shared.benchmark || MARKET_TICKER;
     if (shared.startDate) state.startDate = shared.startDate;
     if (shared.endDate) state.endDate = shared.endDate;
   }
+  state.includeMarket = true;
   if (state.bt.selected.length === 0) {
     state.bt.selected = [...state.selected];
   }
 
-  document.getElementById('include-market').checked = state.includeMarket;
   document.getElementById('calc-mode').value = state.mode;
   document.getElementById('start-date').value = state.startDate;
   document.getElementById('end-date').value = state.endDate;

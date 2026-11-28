@@ -80,6 +80,20 @@
         "00933B"
       ],
       "include_market": true
+    },
+    {
+      "id": "leveraged_etf",
+      "label": "台美主流槓桿正2 ETF",
+      "tickers": [
+        "00631L",
+        "00663L",
+        "00675L",
+        "00685L",
+        "00670L",
+        "00647L",
+        "0050"
+      ],
+      "include_market": true
     }
   ],
   "tickers": [
@@ -583,9 +597,97 @@
       "name": "元大台灣50正2",
       "market": "TWSE",
       "type": "ETF",
-      "category": "bond",
-      "category_label": "債券型",
-      "benchmark_eligible": false,
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00663L",
+      "name": "國泰臺灣加權正2",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00675L",
+      "name": "富邦臺灣加權正2",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00685L",
+      "name": "群益臺灣加權正2",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00670L",
+      "name": "富邦NASDAQ正2",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00647L",
+      "name": "元大S&P500正2",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00852L",
+      "name": "國泰美國道瓊正2",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00637L",
+      "name": "元大滬深300正2",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00680L",
+      "name": "元大美債20正2",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "leveraged",
+      "category_label": "槓桿ETF",
+      "benchmark_eligible": true,
       "has_price_limit": false,
       "enabled": true
     }

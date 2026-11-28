@@ -382,14 +382,24 @@ def compute_calendar_returns(tri, breaks, calendar, years, *, benchmark_tri=None
     return results
 
 
+def _shift_months(d, months):
+    import calendar as pycal
+    total = d.year * 12 + (d.month - 1) - months
+    ny = total // 12
+    nm = (total % 12) + 1
+    max_day = pycal.monthrange(ny, nm)[1]
+    return date(ny, nm, min(d.day, max_day))
+
+
 def compute_rolling_returns(tri, breaks, calendar, as_of=None):
-    """Compute YTD, 1Y, 3Y rolling returns from the exact same TRI array."""
+    """Compute 1M, 3M, 6M, YTD, 1Y, 3Y, 5Y rolling returns from the exact same TRI array."""
+    empty = {'1m': None, '3m': None, '6m': None, 'ytd': None, '1y': None, '3y': None, '5y': None}
     if not calendar:
-        return {'ytd': None, '1y': None, '3y': None}
+        return dict(empty)
     as_of = as_of or calendar[-1]
     end_candidates = [i for i, d in enumerate(calendar) if d <= as_of and tri[i] is not None]
     if not end_candidates or (as_of - calendar[end_candidates[-1]]).days > 7:
-        return {'ytd': None, '1y': None, '3y': None}
+        return dict(empty)
     end_idx = end_candidates[-1]
     end_d = calendar[end_idx]
 
@@ -400,11 +410,19 @@ def compute_rolling_returns(tri, breaks, calendar, as_of=None):
         val = range_return_pct(tri, breaks, cands[-1], end_idx)
         return round(val, 2) if val is not None else None
 
+    m1_target = _shift_months(end_d, 1)
+    m3_target = _shift_months(end_d, 3)
+    m6_target = _shift_months(end_d, 6)
     ytd_target = date(end_d.year - 1, 12, 31)
-    y1_target = end_d - timedelta(days=365)
-    y3_target = end_d - timedelta(days=365 * 3)
+    y1_target = _shift_months(end_d, 12)
+    y3_target = _shift_months(end_d, 36)
+    y5_target = _shift_months(end_d, 60)
     return {
+        '1m': lookup(m1_target),
+        '3m': lookup(m3_target),
+        '6m': lookup(m6_target),
         'ytd': lookup(ytd_target),
         '1y': lookup(y1_target),
         '3y': lookup(y3_target),
+        '5y': lookup(y5_target),
     }
