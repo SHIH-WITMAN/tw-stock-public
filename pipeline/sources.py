@@ -35,7 +35,7 @@ def _classify_security(code, name, market):
             'benchmark_eligible': True,
             'has_price_limit': False,
         }
-    if code.endswith('B') or any(k in name for k in ('債', '公債', '公司債', '金融債')):
+    if code.endswith(('B', 'D')) or any(k in name for k in ('債', '公債', '公司債', '金融債')):
         return {
             'type': 'ETF',
             'category': 'bond',
@@ -43,7 +43,16 @@ def _classify_security(code, name, market):
             'benchmark_eligible': False,
             'has_price_limit': False,
         }
-    if any(k in name.upper() for k in ('S&P', 'NASDAQ', 'FANG', '費城', '美國', '美股', '日本', '日經', '歐洲', '印度', '全球', '海外', '中國', '恒生', '滬深', '越南')):
+    is_foreign = any(k in name.upper() for k in ('S&P', 'NASDAQ', 'FANG', 'ARK', 'AI新經濟', '費城', '美國', '美股', '日本', '日經', '歐洲', '印度', '全球', '海外', '中國', '恒生', '滬深', '越南', '亞洲', '亞半'))
+    if code.endswith('A') or '主動' in name:
+        return {
+            'type': 'ETF',
+            'category': 'active_etf',
+            'category_label': '主動式ETF',
+            'benchmark_eligible': not is_foreign,
+            'has_price_limit': not is_foreign,
+        }
+    if is_foreign:
         return {
             'type': 'ETF',
             'category': 'foreign_equity',

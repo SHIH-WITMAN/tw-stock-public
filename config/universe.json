@@ -94,6 +94,21 @@
         "0050"
       ],
       "include_market": true
+    },
+    {
+      "id": "active_etf",
+      "label": "熱門主動式 ETF 代表",
+      "tickers": [
+        "00981A",
+        "00406A",
+        "00403A",
+        "00991A",
+        "00992A",
+        "00982A",
+        "00985A",
+        "0050"
+      ],
+      "include_market": true
     }
   ],
   "tickers": [
@@ -689,6 +704,160 @@
       "category_label": "槓桿ETF",
       "benchmark_eligible": true,
       "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00981A",
+      "name": "主動統一台股增長",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00406A",
+      "name": "主動中信台灣收益",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00403A",
+      "name": "主動統一升級50",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00991A",
+      "name": "主動復華未來50",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00992A",
+      "name": "主動群益科技創新",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00982A",
+      "name": "主動群益台灣強棒",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00988A",
+      "name": "主動統一全球創新",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": false,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00400A",
+      "name": "主動國泰動能高息",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00990A",
+      "name": "主動元大AI新經濟",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": false,
+      "has_price_limit": false,
+      "enabled": true
+    },
+    {
+      "ticker": "00985A",
+      "name": "主動野村台灣50",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00980A",
+      "name": "主動野村臺灣優選",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00984A",
+      "name": "主動安聯台灣高息",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00407A",
+      "name": "主動凱基台灣",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
+    },
+    {
+      "ticker": "00405A",
+      "name": "主動富邦台灣龍耀",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "active_etf",
+      "category_label": "主動式ETF",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
       "enabled": true
     }
   ]

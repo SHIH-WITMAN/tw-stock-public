@@ -650,4 +650,217 @@ tr.bt-detail-row td {
   line-height: 1.55;
 }
 
+/* Dividend Explorer Tab */
+.div-month-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+@media (max-width: 960px) {
+  .div-month-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .div-month-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.div-month-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.div-month-btn:hover {
+  border-color: var(--accent);
+}
+.div-month-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.div-month-btn .dm-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.div-month-btn .dm-count {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+}
+.div-month-btn.active .dm-count {
+  color: rgba(255, 255, 255, 0.9);
+}
+.div-filter-row {
+  margin-top: 6px;
+  gap: 8px;
+}
+.div-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  user-select: none;
+}
+.div-search-input {
+  flex: 1;
+  min-width: 190px;
+  max-width: 280px;
+}
+.div-note {
+  margin-top: 8px;
+  line-height: 1.5;
+}
+.div-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.div-coverage-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: rgba(56, 189, 248, 0.08);
+  font-size: 0.82rem;
+}
+.div-cov-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.div-cov-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  opacity: 0.55;
+}
+.div-cov-pill.hit {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  opacity: 1;
+}
+#tab-dividend th, #tab-dividend td {
+  padding: 8px 8px;
+  font-size: 0.82rem;
+}
+#tab-dividend th:nth-child(1), #tab-dividend td:nth-child(1) {
+  text-align: center;
+  width: 42px;
+}
+#tab-dividend th:nth-child(2), #tab-dividend td:nth-child(2) {
+  text-align: left;
+}
+#tab-dividend th:nth-child(3), #tab-dividend td:nth-child(3) {
+  text-align: right;
+}
+#tab-dividend th:nth-child(4), #tab-dividend td:nth-child(4) {
+  text-align: left;
+}
+#tab-dividend th.th-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+#tab-dividend th.th-sortable:hover {
+  color: var(--text);
+}
+#tab-dividend th.th-sorted {
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+#tab-dividend td.td-sorted {
+  background: rgba(56, 189, 248, 0.08);
+}
+.div-name-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.div-code {
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+}
+.div-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--muted);
+}
+.div-tag-active {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: var(--accent);
+}
+.div-tag-warn {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.div-months-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.div-mpill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+  border: 1px dashed var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+}
+.div-mpill.matched {
+  border-style: solid;
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent);
+}
+.div-yield-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-left: 4px;
+  font-weight: 400;
+}
+
 .hidden { display: none !important; }

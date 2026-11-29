@@ -5,7 +5,10 @@
   Referrer-Policy: strict-origin-when-cross-origin
 
 /data/latest.json
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache, must-revalidate
+
+/js/*
+  Cache-Control: no-cache, must-revalidate
 
 /data/v/*
   Cache-Control: public, max-age=31536000, immutable

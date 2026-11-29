@@ -18,4 +18,12 @@ echo "=========================================="
 lsof -ti tcp:${PORT} 2>/dev/null | xargs -r kill 2>/dev/null || true
 
 (sleep 1 && open "${URL}") &
-exec python3 -B -m http.server ${PORT} --bind 127.0.0.1 --directory "${SCRIPT_DIR}/web"
+exec python3 -B -c "
+import functools, http.server
+class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate')
+        super().end_headers()
+handler = functools.partial(NoCacheHandler, directory='${SCRIPT_DIR}/web')
+http.server.ThreadingHTTPServer(('127.0.0.1', ${PORT}), handler).serve_forever()
+"

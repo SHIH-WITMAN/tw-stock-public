@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>台股與 ETF 含息報酬趨勢觀察（Phase 1 試跑版）</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261129-1840">
 </head>
 <body>
   <header class="topbar">
@@ -17,6 +17,7 @@
       <nav class="nav" aria-label="主導覽">
         <button class="btn active" data-tab="trend" type="button">含息趨勢</button>
         <button class="btn" data-tab="etf" type="button">ETF 年度報酬</button>
+        <button class="btn" data-tab="dividend" type="button">配息探索</button>
         <button class="btn" data-tab="backtest" type="button">回測比較</button>
         <button class="btn" data-tab="status" type="button">資料狀態與口徑</button>
         <button id="theme-toggle" class="btn" type="button">深色主題</button>
@@ -123,6 +124,7 @@
             <select id="etf-cat-filter" class="select">
               <option value="all">全部 ETF</option>
               <option value="tw_equity">台股股票型</option>
+              <option value="active_etf">主動式ETF</option>
               <option value="leveraged">槓桿ETF</option>
               <option value="foreign_equity">國外成分股</option>
               <option value="bond">債券型</option>
@@ -144,6 +146,65 @@
         <div id="category-median-bar" class="muted" style="margin-bottom:8px"></div>
         <div class="table-wrap">
           <table id="etf-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2.5: ETF Dividend Month Explorer -->
+    <section id="tab-dividend" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span class="row">
+            <span>ETF 除息月份探索</span>
+            <span id="div-asof-badge" class="muted"></span>
+          </span>
+          <span class="row">
+            <button id="div-clear-months" class="btn btn-sm" type="button">清除月份</button>
+          </span>
+        </div>
+
+        <div id="div-month-grid" class="div-month-grid" role="group" aria-label="除息月份篩選"></div>
+
+        <div class="row div-filter-row">
+          <label class="muted" for="div-cat-filter">類別</label>
+          <select id="div-cat-filter" class="select select-sm">
+            <option value="all">全部 ETF</option>
+            <option value="tw_equity">台股股票型</option>
+            <option value="active_etf">主動式ETF</option>
+            <option value="leveraged">槓桿ETF</option>
+            <option value="foreign_equity">國外成分股</option>
+            <option value="bond">債券型</option>
+          </select>
+
+          <label class="div-check-label">
+            <input id="div-only-paying" type="checkbox" checked>
+            <span>僅顯示有配息</span>
+          </label>
+
+          <input id="div-search" class="input input-sm div-search-input" type="search" placeholder="🔍 搜尋代號或名稱（如 0056、高股息）">
+        </div>
+        <div class="muted div-note">
+          註：除息月份與近一年殖利率均依近 12 個月官方除息紀錄整理（實際領息入帳通常晚 3～5 週）；歷史資料推估非未來配息承諾。成立未滿 1 年之標的近 1 年殖利率與報酬顯示「—」（不年化）。
+        </div>
+      </div>
+
+      <div class="panel bt-gap">
+        <div class="div-action-bar">
+          <div class="row">
+            <strong id="div-result-count">符合 0 檔 ETF</strong>
+            <span class="muted">預設依代號升冪排列 · 點擊表頭可切換排序</span>
+          </div>
+          <div id="div-selection-actions" class="row hidden">
+            <button id="div-clear-selected" class="btn btn-sm" type="button">清除勾選</button>
+            <button id="div-send-trend" class="btn btn-sm" type="button">→ 送去含息趨勢</button>
+            <button id="div-send-backtest" class="btn btn-sm active" type="button">→ 送去回測比較</button>
+          </div>
+        </div>
+
+        <div id="div-coverage-bar" class="div-coverage-bar hidden"></div>
+
+        <div class="table-wrap">
+          <table id="div-table"></table>
         </div>
       </div>
     </section>
@@ -248,6 +309,6 @@
     <div>本工具為非營利歷史數據計算示範，僅發布衍生累積指數，不構成任何有價證券推介或投資建議；歷史績效不代表未來表現。｜ 開發設計者：witman</div>
   </footer>
 
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=20261129-1840"></script>
 </body>
 </html>

@@ -160,6 +160,52 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(info['category'], 'leveraged')
         self.assertEqual(info['category_label'], '槓桿ETF')
         self.assertFalse(info['has_price_limit'])
+        act_tw = _classify_security('00981A', '主動統一台股增長', 'TWSE')
+        self.assertEqual(act_tw['category'], 'active_etf')
+        self.assertEqual(act_tw['category_label'], '主動式ETF')
+        self.assertTrue(act_tw['has_price_limit'])
+        act_gl = _classify_security('00988A', '主動統一全球創新', 'TWSE')
+        self.assertEqual(act_gl['category'], 'active_etf')
+        self.assertFalse(act_gl['has_price_limit'])
+
+    def test_dividend_profile_yield_split_adjust_and_cadence_change(self):
+        # Quarterly ETF with 4 cash dividends in last 1Y and a mid-year 1-for-2 split
+        as_of = date(2026, 11, 27)
+        evs = [
+            {'kind': 'cash', 'date': date(2026, 1, 15), 'cash': 2.0},   # pre-split -> 1.0 post-split
+            {'kind': 'split', 'date': date(2026, 3, 1), 'ratio': 2.0},
+            {'kind': 'cash', 'date': date(2026, 4, 15), 'cash': 1.0},
+            {'kind': 'cash', 'date': date(2026, 7, 15), 'cash': 1.0},
+            {'kind': 'cash', 'date': date(2026, 10, 15), 'cash': 1.0},
+        ]
+        prof = engine.compute_dividend_profile(evs, last_close=50.0, first_date='2022-01-03', as_of=as_of)
+        self.assertEqual(prof['ex_months'], [1, 4, 7, 10])
+        self.assertEqual(prof['frequency'], 'quarterly')
+        self.assertEqual(prof['div_count_1y'], 4)
+        self.assertFalse(prof['freq_changed'])
+        # (1.0 + 1.0 + 1.0 + 1.0) / 50.0 = 8.0%
+        self.assertAlmostEqual(prof['yield_1y_pct'], 8.0, places=2)
+
+        # Short-history ETF (< 1 year) must NOT annualize yield_1y_pct
+        short_evs = [
+            {'kind': 'cash', 'date': date(2026, 7, 15), 'cash': 0.5},
+            {'kind': 'cash', 'date': date(2026, 10, 15), 'cash': 0.5},
+        ]
+        short_prof = engine.compute_dividend_profile(short_evs, last_close=10.0, first_date='2026-05-01', as_of=as_of)
+        self.assertFalse(short_prof['has_full_year'])
+        self.assertIsNone(short_prof['yield_1y_pct'])
+        self.assertEqual(short_prof['ex_months'], [7, 10])
+        self.assertEqual(short_prof['frequency'], 'quarterly')
+
+        # Cadence change from annual to quarterly flags freq_changed
+        chg_evs = [
+            {'kind': 'cash', 'date': date(2025, 10, 15), 'cash': 1.0},
+            {'kind': 'cash', 'date': date(2026, 7, 15), 'cash': 0.4},
+            {'kind': 'cash', 'date': date(2026, 10, 15), 'cash': 0.4},
+        ]
+        chg_prof = engine.compute_dividend_profile(chg_evs, last_close=20.0, first_date='2025-05-27', as_of=as_of)
+        self.assertEqual(chg_prof['frequency'], 'quarterly')
+        self.assertTrue(chg_prof['freq_changed'])
 
 
 if __name__ == '__main__':

@@ -8,11 +8,19 @@ import {
   toggleFocus, rangeStartDate, encodeShareParams, decodeShareParams,
 } from './model.js';
 import { backtestRangeStart, computeBacktestComparison } from './backtest.js';
+import {
+  ALL_MONTHS,
+  computeMonthCounts,
+  filterDividendEtfs,
+  sortDividendEtfs,
+  computeMonthCoverage,
+} from './dividend.js';
 import { TrendChart } from './chart.js';
 
 const STORAGE_KEY = 'tw_stock_public_picks_v1';
 const CATEGORY_GROUPS = [
   { key: 'tw_equity', label: '台股股票型 ETF' },
+  { key: 'active_etf', label: '主動式ETF' },
   { key: 'leveraged', label: '槓桿ETF' },
   { key: 'foreign_equity', label: '國外成分股 ETF' },
   { key: 'bond', label: '債券型 ETF' },
@@ -55,6 +63,16 @@ const state = {
     pickerCat: 'tw_equity',
     lastResult: null,
   },
+  div: {
+    months: new Set(),
+    matchMode: 'any',
+    category: 'all',
+    onlyPaying: true,
+    query: '',
+    sortBy: 'ticker',
+    sortDir: 'asc',
+    selected: new Set(),
+  },
 };
 
 const chart = new TrendChart(
@@ -80,8 +98,8 @@ function el(tag, attrs = {}, text = '') {
   return node;
 }
 
-async function fetchJson(url) {
-  const res = await fetch(url);
+async function fetchJson(url, opts = undefined) {
+  const res = await fetch(url, opts);
   if (!res.ok) throw new Error(`HTTP ${res.status} (${url})`);
   return res.json();
 }
@@ -89,9 +107,25 @@ async function fetchJson(url) {
 async function loadSeries(ticker) {
   if (state.seriesCache.has(ticker)) return state.seriesCache.get(ticker);
   const url = `./${state.manifest.files.series_prefix}${ticker}.json`;
-  const data = await fetchJson(url);
-  state.seriesCache.set(ticker, data);
-  return data;
+  try {
+    const data = await fetchJson(url);
+    state.seriesCache.set(ticker, data);
+    return data;
+  } catch (err) {
+    if (!state.snapshotMode && String(err.message || '').includes('HTTP 404')) {
+      const latest = await fetchJson('./data/latest.json', { cache: 'no-store' });
+      const newManifest = await fetchJson(`./${latest.manifest_url}`, { cache: 'no-store' });
+      if (newManifest.version !== state.manifest.version) {
+        state.manifest = newManifest;
+        state.seriesCache.clear();
+        const retryUrl = `./${state.manifest.files.series_prefix}${ticker}.json`;
+        const data = await fetchJson(retryUrl);
+        state.seriesCache.set(ticker, data);
+        return data;
+      }
+    }
+    throw err;
+  }
 }
 
 function saveLocalPicks() {
@@ -939,6 +973,246 @@ function renderEtfTable() {
   table.appendChild(tbody);
 }
 
+function renderDividendTab() {
+  if (!state.catalog) return;
+  const items = state.catalog.items || [];
+  const byTicker = new Map(items.map((i) => [i.ticker, i]));
+  const asOf = state.catalog.as_of || state.manifest?.data_date || '';
+  const shortDate = asOf && asOf.length >= 10 ? asOf.slice(5).replace('-', '/') : '';
+  const asofEl = document.getElementById('div-asof-badge');
+  if (asofEl && asOf) {
+    asofEl.textContent = `（依 ${asOf} 盤後收盤與近 12 個月除息紀錄）`;
+  }
+
+  // 1. Month grid with live matching counts
+  const counts = computeMonthCounts(items, {
+    category: state.div.category,
+    onlyPaying: state.div.onlyPaying,
+    query: state.div.query,
+  });
+  const monthGrid = document.getElementById('div-month-grid');
+  monthGrid.textContent = '';
+  for (const m of ALL_MONTHS) {
+    const active = state.div.months.has(m);
+    const btn = el('button', {
+      type: 'button',
+      class: `div-month-btn${active ? ' active' : ''}`,
+      'aria-pressed': String(active),
+    });
+    btn.appendChild(el('span', { class: 'dm-label' }, `${m} 月`));
+    btn.appendChild(el('span', { class: 'dm-count' }, `${counts[m] || 0} 檔`));
+    btn.addEventListener('click', () => {
+      if (state.div.months.has(m)) state.div.months.delete(m);
+      else state.div.months.add(m);
+      renderDividendTab();
+    });
+    monthGrid.appendChild(btn);
+  }
+
+  // 2. Filter & sort
+  const filtered = filterDividendEtfs(items, {
+    months: [...state.div.months],
+    matchMode: state.div.matchMode,
+    category: state.div.category,
+    onlyPaying: state.div.onlyPaying,
+    query: state.div.query,
+  });
+  const sorted = sortDividendEtfs(filtered, {
+    sortBy: state.div.sortBy,
+    sortDir: state.div.sortDir,
+  });
+
+  document.getElementById('div-result-count').textContent = `符合 ${sorted.length} 檔 ETF`;
+
+  // 3. Hidden-until-selected action buttons & 12-month coverage strip
+  const selList = [...state.div.selected].filter((t) => byTicker.has(t));
+  const actionBox = document.getElementById('div-selection-actions');
+  const covBar = document.getElementById('div-coverage-bar');
+  actionBox.classList.toggle('hidden', selList.length === 0);
+  covBar.classList.toggle('hidden', selList.length === 0);
+  if (selList.length > 0) {
+    const cov = computeMonthCoverage(selList, byTicker);
+    covBar.textContent = '';
+    covBar.appendChild(el('strong', {}, `已選 ${selList.length} 檔 · 除息覆蓋 ${cov.count} / 12 月：`));
+    const pills = el('span', { class: 'div-cov-pills' });
+    const covSet = new Set(cov.covered);
+    for (const m of ALL_MONTHS) {
+      pills.appendChild(el('span', { class: `div-cov-pill${covSet.has(m) ? ' hit' : ''}` }, String(m)));
+    }
+    covBar.appendChild(pills);
+    const tailText = cov.isComplete
+      ? '（全年度 12 個月皆有除息！）'
+      : `（尚缺 ${cov.missing.join('·')} 月）`;
+    covBar.appendChild(el('span', { class: 'muted' }, tailText));
+  }
+
+  // 4. Table (7 clean columns, zero expand drawer, zero raw per-event amounts)
+  const table = document.getElementById('div-table');
+  table.textContent = '';
+
+  const thead = document.createElement('thead');
+  const hr = document.createElement('tr');
+
+  // Column 1: master checkbox for currently visible rows
+  const thChk = document.createElement('th');
+  const visibleTickers = sorted.map((x) => x.ticker);
+  const allVisibleChecked = visibleTickers.length > 0 && visibleTickers.every((t) => state.div.selected.has(t));
+  const masterCb = el('input', { type: 'checkbox', 'aria-label': '全選或取消目前列表 ETF' });
+  masterCb.checked = allVisibleChecked;
+  masterCb.addEventListener('change', () => {
+    if (masterCb.checked) {
+      for (const t of visibleTickers) state.div.selected.add(t);
+    } else {
+      for (const t of visibleTickers) state.div.selected.delete(t);
+    }
+    renderDividendTab();
+  });
+  thChk.appendChild(masterCb);
+  hr.appendChild(thChk);
+
+  const makeTh = (label, sortKey = null, defaultDir = 'desc') => {
+    const isSorted = sortKey && state.div.sortBy === sortKey;
+    const arrow = isSorted ? (state.div.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    const cls = [sortKey ? 'th-sortable' : '', isSorted ? 'th-sorted' : ''].filter(Boolean).join(' ');
+    const th = el('th', cls ? { class: cls } : {}, `${label}${arrow}`);
+    if (sortKey) {
+      th.title = `點擊依「${label}」排序`;
+      th.addEventListener('click', () => {
+        if (state.div.sortBy === sortKey) {
+          state.div.sortDir = state.div.sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.div.sortBy = sortKey;
+          state.div.sortDir = defaultDir;
+        }
+        renderDividendTab();
+      });
+    }
+    return th;
+  };
+
+  hr.appendChild(makeTh('代號 / 名稱', 'ticker', 'asc'));
+  hr.appendChild(makeTh(shortDate ? `收盤 (${shortDate})` : '收盤價', 'last_close', 'desc'));
+  hr.appendChild(makeTh('除息月份'));
+  hr.appendChild(makeTh('近 1 年殖利率', 'yield_1y_pct', 'desc'));
+  hr.appendChild(makeTh('近 1 年含息', 'total_ret_1y', 'desc'));
+  hr.appendChild(makeTh('近 3 年含息', 'total_ret_3y', 'desc'));
+  hr.appendChild(makeTh('近 5 年含息', 'total_ret_5y', 'desc'));
+  thead.appendChild(hr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  if (sorted.length === 0) {
+    const tr = document.createElement('tr');
+    const td = el('td', { colspan: '8', class: 'muted' }, '無符合篩選條件的 ETF，可放寬月份或分類條件。');
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    table.appendChild(tbody);
+    return;
+  }
+
+  const fmtPctTd = (val, isSortedCol, tooltipText = '') => {
+    const sortCls = isSortedCol ? ' td-sorted' : '';
+    const attrs = { class: `${val === null || val === undefined ? 'num-flat' : (val > 0 ? 'num-pos' : val < 0 ? 'num-neg' : 'num-flat')}${sortCls}` };
+    if (tooltipText) attrs.title = tooltipText;
+    if (val === null || val === undefined) return el('td', attrs, '—');
+    return el('td', attrs, `${val > 0 ? '+' : ''}${val.toFixed(2)}%`);
+  };
+
+  for (const item of sorted) {
+    const prof = item.dividend_profile || {};
+    const tr = document.createElement('tr');
+
+    // Col 1: Checkbox
+    const tdChk = document.createElement('td');
+    const cb = el('input', { type: 'checkbox', 'aria-label': `勾選 ${item.ticker} ${item.name}` });
+    cb.checked = state.div.selected.has(item.ticker);
+    cb.addEventListener('change', () => {
+      if (cb.checked) state.div.selected.add(item.ticker);
+      else state.div.selected.delete(item.ticker);
+      renderDividendTab();
+    });
+    tdChk.appendChild(cb);
+    tr.appendChild(tdChk);
+
+    // Col 2: Ticker / Name + compact tags
+    const tdName = el('td', state.div.sortBy === 'ticker' ? { class: 'td-sorted' } : {});
+    const wrap = el('div', { class: 'div-name-cell' });
+    wrap.appendChild(el('span', { class: 'div-code' }, item.ticker));
+    wrap.appendChild(el('span', {}, item.name));
+    if (prof.frequency_label && prof.frequency !== 'none' && prof.frequency !== 'short') {
+      wrap.appendChild(el('span', { class: 'div-tag' }, prof.frequency_label));
+    }
+    if (item.category === 'active_etf') {
+      wrap.appendChild(el('span', { class: 'div-tag div-tag-active' }, '主動'));
+    }
+    if (prof.freq_changed) {
+      wrap.appendChild(el('span', { class: 'div-tag div-tag-warn' }, '頻率變更'));
+    } else if (prof.has_full_year === false) {
+      wrap.appendChild(el('span', { class: 'div-tag' }, '未滿1年'));
+    }
+    tdName.appendChild(wrap);
+    tr.appendChild(tdName);
+
+    // Col 3: Close price
+    const pxText = item.last_close != null ? Number(item.last_close).toFixed(2) : '—';
+    tr.appendChild(el('td', state.div.sortBy === 'last_close' ? { class: 'td-sorted' } : {}, pxText));
+
+    // Col 4: Ex-dividend months
+    const tdM = document.createElement('td');
+    const exMonths = Array.isArray(prof.ex_months) ? prof.ex_months : [];
+    if (exMonths.length === 0) {
+      tdM.appendChild(el('span', { class: 'muted' }, prof.has_full_year === false ? '尚無紀錄' : '近一年無配息'));
+    } else {
+      const mBox = el('span', { class: 'div-months-cell' });
+      for (const m of exMonths) {
+        const matched = state.div.months.has(m);
+        mBox.appendChild(el('span', { class: `div-mpill${matched ? ' matched' : ''}` }, String(m)));
+      }
+      tdM.appendChild(mBox);
+    }
+    tr.appendChild(tdM);
+
+    // Col 5: 1Y Cash Yield
+    const tdY = el('td', state.div.sortBy === 'yield_1y_pct' ? { class: 'td-sorted' } : {});
+    if (prof.yield_1y_pct != null) {
+      tdY.appendChild(el('span', { class: 'num-pos' }, `${prof.yield_1y_pct.toFixed(2)}%`));
+      if (prof.div_count_1y) {
+        tdY.appendChild(el('span', { class: 'div-yield-sub' }, `(${prof.div_count_1y}次)`));
+      }
+    } else {
+      tdY.appendChild(el('span', { class: 'num-flat' }, '—'));
+    }
+    tr.appendChild(tdY);
+
+    // Col 6: 1Y Total Return (with 1Y Price Return in hover tooltip)
+    const pr1y = prof.price_ret_1y;
+    const prTip = pr1y !== null && pr1y !== undefined
+      ? `近 1 年不含息價差報酬：${pr1y > 0 ? '+' : ''}${pr1y.toFixed(2)}%`
+      : '';
+    tr.appendChild(fmtPctTd(item.rolling?.['1y'], state.div.sortBy === 'total_ret_1y', prTip));
+
+    // Col 7: 3Y Total Return
+    tr.appendChild(fmtPctTd(item.rolling?.['3y'], state.div.sortBy === 'total_ret_3y'));
+
+    // Col 8: 5Y Total Return
+    tr.appendChild(fmtPctTd(item.rolling?.['5y'], state.div.sortBy === 'total_ret_5y'));
+
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+}
+
+function switchTab(tabId) {
+  state.activeTab = tabId;
+  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
+  ['trend', 'etf', 'dividend', 'backtest', 'status'].forEach((id) => {
+    document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== tabId);
+  });
+  if (tabId === 'trend') renderTrendOutput();
+  if (tabId === 'dividend') renderDividendTab();
+  if (tabId === 'backtest') updateBacktest();
+}
+
 function renderStatus() {
   const box = document.getElementById('status-body');
   box.textContent = '';
@@ -982,15 +1256,52 @@ function renderStatus() {
 
 function bindControls() {
   document.querySelectorAll('[data-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.activeTab = btn.dataset.tab;
-      document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-      ['trend', 'etf', 'backtest', 'status'].forEach((id) => {
-        document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== state.activeTab);
-      });
-      if (state.activeTab === 'trend') renderTrendOutput();
-      if (state.activeTab === 'backtest') updateBacktest();
-    });
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Dividend Explorer controls
+  document.getElementById('div-clear-months').addEventListener('click', () => {
+    state.div.months.clear();
+    renderDividendTab();
+  });
+  document.getElementById('div-cat-filter').addEventListener('change', (e) => {
+    state.div.category = e.target.value;
+    renderDividendTab();
+  });
+  document.getElementById('div-only-paying').addEventListener('change', (e) => {
+    state.div.onlyPaying = e.target.checked;
+    renderDividendTab();
+  });
+  document.getElementById('div-search').addEventListener('input', (e) => {
+    state.div.query = e.target.value;
+    renderDividendTab();
+  });
+  document.getElementById('div-clear-selected').addEventListener('click', () => {
+    state.div.selected.clear();
+    renderDividendTab();
+  });
+  document.getElementById('div-send-trend').addEventListener('click', () => {
+    const picked = [...state.div.selected].slice(0, MAX_SERIES);
+    if (!picked.length) return;
+    if (state.div.selected.size > MAX_SERIES) {
+      alert(`含息趨勢單次上限 ${MAX_SERIES} 檔，已自動帶入前 ${MAX_SERIES} 檔。`);
+    }
+    state.selected = picked;
+    state.focused.clear();
+    state.allowAutoAlign = true;
+    saveLocalPicks();
+    renderPicker();
+    switchTab('trend');
+    updateChart();
+  });
+  document.getElementById('div-send-backtest').addEventListener('click', () => {
+    const picked = [...state.div.selected];
+    if (!picked.length) return;
+    state.bt.selected = picked;
+    saveLocalPicks();
+    const byCode = new Map(state.catalog.items.map((i) => [i.ticker, i]));
+    renderBacktestPicker(byCode);
+    switchTab('backtest');
   });
 
   // Backtest Comparison controls (independent selection, unlimited cap)
@@ -1213,7 +1524,7 @@ function bindControls() {
 
 async function init() {
   bindControls();
-  const latest = await fetchJson('./data/latest.json');
+  const latest = await fetchJson('./data/latest.json', { cache: 'no-store' });
   const urlQuery = new URLSearchParams(window.location.search);
   const reqVer = urlQuery.get('ver');
   let manifestUrl = `./${latest.manifest_url}`;
@@ -1279,6 +1590,7 @@ async function init() {
   renderPresets();
   renderPicker();
   renderEtfTable();
+  renderDividendTab();
   renderStatus();
   await updateChart();
   await updateBacktest();

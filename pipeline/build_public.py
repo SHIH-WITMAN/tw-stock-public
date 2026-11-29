@@ -78,6 +78,7 @@ def _synthetic_dataset(universe, years=5):
         phase = (idx + 1) * 0.7
         annual_drift = {
             'tw_equity': 0.00048 + (idx % 5) * 0.00006,
+            'active_etf': 0.00055 + (idx % 4) * 0.00006,
             'leveraged': 0.00080 + (idx % 3) * 0.00008,
             'foreign_equity': 0.00055 + (idx % 3) * 0.00008,
             'bond': 0.00008 + (idx % 2) * 0.00003,
@@ -302,11 +303,19 @@ def build_artifacts(dataset, universe, output_root):
             as_of=as_of,
         )
         rolling = engine.compute_rolling_returns(calc['tri'], calc['breaks'], calendar, as_of=as_of)
+        price_rolling = engine.compute_rolling_returns(calc['pri'], calc['breaks'], calendar, as_of=as_of)
 
         completed_comparable = [r for r in cal_rets if not r['is_ytd'] and r['beat_benchmark'] is not None]
         wins = sum(1 for r in completed_comparable if r['beat_benchmark'])
         comparable_years = len(completed_comparable)
         last_close = round(float(quotes[-1][1]), 2) if quotes else None
+        div_profile = engine.compute_dividend_profile(
+            events,
+            last_close=last_close,
+            first_date=calc['first_date'],
+            as_of=as_of,
+        )
+        div_profile['price_ret_1y'] = price_rolling.get('1y')
 
         # Write per-ticker derived index JSON (ONLY derived indices tri/pri, NO raw closing prices!)
         (series_dir / f'{code}.json').write_text(
@@ -345,6 +354,7 @@ def build_artifacts(dataset, universe, output_root):
             'halt_days': calc['halt_days'],
             'has_breaks': bool(calc['breaks']),
             'rolling': rolling,
+            'dividend_profile': div_profile,
             'calendar_returns': cal_rets,
             'beat_wins': wins,
             'comparable_years': comparable_years,

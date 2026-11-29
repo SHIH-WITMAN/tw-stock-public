@@ -33,6 +33,7 @@ ADMIN_DIR = ROOT / 'admin'
 
 CATEGORY_LABELS = {
     'tw_equity': ('ETF', '台股股票型', True, True),
+    'active_etf': ('ETF', '主動式ETF', True, True),
     'leveraged': ('ETF', '槓桿ETF', True, False),
     'foreign_equity': ('ETF', '國外成分股', False, False),
     'bond': ('ETF', '債券型', False, False),

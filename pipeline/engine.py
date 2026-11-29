@@ -426,3 +426,133 @@ def compute_rolling_returns(tri, breaks, calendar, as_of=None):
         '3y': lookup(y3_target),
         '5y': lookup(y5_target),
     }
+
+
+def compute_dividend_profile(events, last_close, first_date, as_of):
+    """Derive 1Y cash yield, ex-dividend months, and recent cadence (no raw cash table published)."""
+    if not as_of:
+        return {
+            'ex_months': [],
+            'frequency': 'none',
+            'frequency_label': '無配息',
+            'freq_changed': False,
+            'div_count_1y': 0,
+            'yield_1y_pct': None,
+            'has_full_year': False,
+        }
+    start_1y = _shift_months(as_of, 12)
+    first_d = parse_date(first_date) if isinstance(first_date, str) else first_date
+    has_full_year = bool(first_d and first_d <= start_1y + timedelta(days=14))
+
+    cash_events = []
+    share_adjusters = []
+    for ev in (events or []):
+        d = ev.get('date')
+        if isinstance(d, str):
+            d = parse_date(d)
+        if not d or d > as_of:
+            continue
+        kind = ev.get('kind')
+        if kind == 'cash':
+            amt = safe_float(ev.get('cash'))
+            if amt and amt > 0:
+                cash_events.append((d, amt))
+        elif kind == 'split':
+            ratio = safe_float(ev.get('ratio'))
+            if ratio and ratio > 0:
+                share_adjusters.append((d, ratio))
+        elif kind == 'stock_div':
+            ratio = safe_float(ev.get('ratio'))
+            if ratio and ratio > 0:
+                share_adjusters.append((d, 1.0 + ratio))
+        elif kind == 'capital_reduction':
+            ratio = safe_float(ev.get('ratio'))
+            if ratio and ratio > 0:
+                share_adjusters.append((d, ratio))
+
+    cash_events.sort(key=lambda x: x[0])
+    merged_cash = []
+    for d, amt in cash_events:
+        if merged_cash and merged_cash[-1][0] == d:
+            merged_cash[-1] = (d, merged_cash[-1][1] + amt)
+        else:
+            merged_cash.append((d, amt))
+
+    recent_1y = [(d, amt) for d, amt in merged_cash if start_1y < d <= as_of]
+    div_count_1y = len(recent_1y)
+    ex_months = sorted({d.month for d, _ in recent_1y})
+
+    yield_1y_pct = None
+    if has_full_year and div_count_1y > 0 and last_close and last_close > 0:
+        adj_sum = 0.0
+        for d, amt in recent_1y:
+            factor = 1.0
+            for adj_d, mult in share_adjusters:
+                if adj_d > d:
+                    factor *= mult
+            adj_sum += amt / factor
+        yield_1y_pct = round(adj_sum / float(last_close) * 100.0, 2)
+
+    def _classify_gap(gap_days):
+        if gap_days <= 45:
+            return ('monthly', '月配')
+        if gap_days <= 75:
+            return ('bimonthly', '雙月配')
+        if gap_days <= 125:
+            return ('quarterly', '季配')
+        if gap_days <= 230:
+            return ('semiannual', '半年配')
+        return ('annual', '年配')
+
+    frequency = 'none'
+    frequency_label = '無配息'
+    freq_changed = False
+
+    if div_count_1y == 0:
+        if merged_cash:
+            frequency, frequency_label = ('none', '近一年無配息')
+        elif not has_full_year:
+            frequency, frequency_label = ('short', '未滿1年')
+    elif len(merged_cash) >= 2:
+        gaps = [(merged_cash[i][0] - merged_cash[i - 1][0]).days for i in range(1, len(merged_cash))]
+        if len(gaps) == 1:
+            ref_gap = gaps[-1]
+        elif len(gaps) == 2:
+            c_prev = _classify_gap(gaps[-2])[0]
+            c_last = _classify_gap(gaps[-1])[0]
+            ref_gap = gaps[-1] if c_last != c_prev else (gaps[-1] + gaps[-2]) / 2.0
+        else:
+            ref_gap = sorted(gaps[-3:])[1]
+        frequency, frequency_label = _classify_gap(ref_gap)
+
+        if len(gaps) >= 2:
+            latest_cat = _classify_gap(gaps[-1])[0]
+            earlier_cats = [_classify_gap(g)[0] for g in gaps[:-1][-3:]]
+            if all(c == earlier_cats[0] for c in earlier_cats) and latest_cat != earlier_cats[0]:
+                if (as_of - merged_cash[-2][0]).days <= 550:
+                    freq_changed = True
+        if has_full_year and not freq_changed:
+            expected_range = {
+                'monthly': (10, 13),
+                'bimonthly': (5, 7),
+                'quarterly': (3, 5),
+                'semiannual': (2, 2),
+                'annual': (1, 1),
+            }.get(frequency)
+            if expected_range and not (expected_range[0] <= div_count_1y <= expected_range[1]):
+                freq_changed = True
+    else:
+        if has_full_year:
+            frequency, frequency_label = ('annual', '年配')
+        else:
+            frequency, frequency_label = ('short', '歷史較短')
+
+    return {
+        'ex_months': ex_months,
+        'frequency': frequency,
+        'frequency_label': frequency_label,
+        'freq_changed': freq_changed,
+        'div_count_1y': div_count_1y,
+        'yield_1y_pct': yield_1y_pct,
+        'has_full_year': has_full_year,
+    }
