@@ -2,8 +2,9 @@ name: Daily Derived-Index Update (Phase 1)
 
 on:
   schedule:
-    # 週一～週五 18:30 台北時間 (UTC+8) = 10:30 UTC
-    - cron: '30 10 * * 1-5'
+    # 週一～週五避開整點/半點雙時段：18:17 台北時間 (10:17 UTC) ＋ 19:13 備援 (11:13 UTC)
+    - cron: '17 10 * * 1-5'
+    - cron: '13 11 * * 1-5'
   workflow_dispatch:
     inputs:
       years:
@@ -63,7 +64,7 @@ jobs:
       - name: Run Python & JS unit tests
         run: |
           python -B -m unittest discover -s tests -v
-          node --test tests/model.test.mjs tests/backtest.test.mjs
+          node --test tests/model.test.mjs tests/backtest.test.mjs tests/dividend.test.mjs
 
       - name: Record previous data_date
         id: prev

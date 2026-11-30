@@ -10,7 +10,7 @@
 - **單一計算真理（Python 預產 `tri[]` / `pri[]`）**：100% 向 TWSE／TPEx 官方端點取得資料（零 FinMind），統一處理分割、配股、現金／虧損減資、有償現金增資除權、颱風休市順延除息與除息日收盤再投入。
 - **官方參考價發布閘門（Fail-Closed）**：任一交易日官方參考價異動若在事件表無對應紀錄，直接中止切換 `latest.json`。
 - **極致輕量與資安（~83 KB、零外部套件）**：純 HTML + CSS + ES Modules + Canvas 2D HiDPI 互動圖表，零 `innerHTML`、全 CSSOM 樣式並通過嚴格 CSP（`web/_headers`）。
-- **零外部金鑰全自動更新**：GitHub Actions 平日 18:30 自動抓取官方盤後資料、命中雲端 `data_raw/` 快取並以臨時 `GITHUB_TOKEN` 推回 `web/data/`，自動觸發 Cloudflare Pages 部署。
+- **零外部金鑰全自動更新**：GitHub Actions 平日 18:17 與 19:13 雙時段避峰自動抓取官方盤後資料、命中雲端 `data_raw/` 快取並以臨時 `GITHUB_TOKEN` 推回 `web/data/`，自動觸發 Cloudflare Pages 部署。
 - **本機專用管理後台與離線預覽**：內建 `127.0.0.1:8898` 本機管理介面（搜尋 15,000+ 官方字典、啟用／隱藏標的、維護快速組合）與 `127.0.0.1:8899` 完全離線前台預覽工具。
 
 ## 常用指令與工具
@@ -22,7 +22,7 @@
 ```bash
 # 執行 Python 與 Node 單元測試
 python3 -B -m unittest discover -s tests -v
-node --test tests/model.test.mjs
+node --test tests/model.test.mjs tests/backtest.test.mjs tests/dividend.test.mjs
 
 # 產製 5 年官方衍生指數
 python3 -B -m pipeline.build_public --years 5
