@@ -1,7 +1,7 @@
 {
-  "version": "20261127-170526",
+  "version": "20261127-070613",
   "data_date": "2026-11-27",
-  "built_at": "2026-11-29T17:05:26+08:00",
+  "built_at": "2026-11-30T07:06:13+08:00",
   "algorithm_version": "tri_ex_close_gross_v1",
   "source_mode": "official_twse_tpex",
   "sources": [
@@ -14,12 +14,12 @@
       "items": "上櫃日行情、除權息與減資參考價"
     }
   ],
-  "ticker_count": 67,
+  "ticker_count": 68,
   "calendar_days": 1442,
   "warnings": [],
   "files": {
-    "calendar": "data/v/20261127-170526/calendar.json",
-    "catalog": "data/v/20261127-170526/catalog.json",
-    "series_prefix": "data/v/20261127-170526/series/"
+    "calendar": "data/v/20261127-070613/calendar.json",
+    "catalog": "data/v/20261127-070613/catalog.json",
+    "series_prefix": "data/v/20261127-070613/series/"
   }
 }

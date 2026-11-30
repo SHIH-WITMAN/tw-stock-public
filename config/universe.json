@@ -859,6 +859,17 @@
       "benchmark_eligible": true,
       "has_price_limit": true,
       "enabled": true
+    },
+    {
+      "ticker": "009816",
+      "name": "凱基台灣TOP50",
+      "market": "TWSE",
+      "type": "ETF",
+      "category": "tw_equity",
+      "category_label": "台股股票型",
+      "benchmark_eligible": true,
+      "has_price_limit": true,
+      "enabled": true
     }
   ]
 }

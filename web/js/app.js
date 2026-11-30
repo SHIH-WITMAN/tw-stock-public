@@ -1213,19 +1213,36 @@ function switchTab(tabId) {
   if (tabId === 'backtest') updateBacktest();
 }
 
+function formatTaipeiTime(isoStr) {
+  if (!isoStr) return '—';
+  const d = new Date(isoStr);
+  if (!Number.isNaN(d.getTime())) {
+    try {
+      return new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Taipei',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(d);
+    } catch { /* fallback below */ }
+  }
+  return String(isoStr).replace('T', ' ').slice(0, 19);
+}
+
 function renderStatus() {
   const box = document.getElementById('status-body');
   box.textContent = '';
   const m = state.manifest;
   const rows = [
+    ['程式開發者', 'witman'],
     ['目前資料版本', m.version],
     ['最後收盤資料日期', m.data_date],
-    ['管線建置時間', m.built_at],
-    ['演算法版本', m.algorithm_version],
-    ['資料模式', m.source_mode === 'synthetic_demo' ? '離線合成驗證模式（試跑示範）' : '官方 TWSE／TPEx 盤後衍生指數'],
+    ['最後更新時間', formatTaipeiTime(m.built_at)],
     ['收錄標的數量', `${m.ticker_count} 檔（含 2 條大盤基準指數）`],
-    ['交易日曆天數', `${m.calendar_days} 個交易日`],
-    ['前端資料發布界線', '僅發布本站計算之衍生累積指數（TRI／PRI）與最新單日官方收盤價（不提供歷史原始收盤價序列下載）'],
   ];
 
   const tbl = document.createElement('table');
@@ -1243,15 +1260,6 @@ function renderStatus() {
     ul.appendChild(el('li', { class: 'muted' }, `${s.name}：${s.items}`));
   }
   box.appendChild(ul);
-
-  box.appendChild(el('h3', { style: 'margin:16px 0 6px;font-size:0.9rem' }, '本版資料健檢警示'));
-  if (!m.warnings || m.warnings.length === 0) {
-    box.appendChild(el('div', { class: 'muted' }, '無異常警示（官方參考價閘門全數通過）。'));
-  } else {
-    const wul = document.createElement('ul');
-    for (const w of m.warnings) wul.appendChild(el('li', { class: 'muted' }, w));
-    box.appendChild(wul);
-  }
 }
 
 function bindControls() {
