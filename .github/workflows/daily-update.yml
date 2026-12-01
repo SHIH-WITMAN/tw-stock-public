@@ -23,6 +23,11 @@ on:
         options:
           - live
           - synthetic
+      skip_if_same_date:
+        description: '若收盤日期與線上相同則略過推送（GAS 定時觸發防假日重複）'
+        required: false
+        default: false
+        type: boolean
 
 # 僅開啟此單一倉庫之臨時寫入權限（GITHUB_TOKEN 任務結束即自動失效，無需設定任何外部 Cloudflare 金鑰）
 permissions:
@@ -110,8 +115,8 @@ jobs:
           git checkout -B main origin/main
 
           CUR_ORIGIN_DATE=$(python -c "import json; print(json.load(open('web/data/latest.json'))['data_date'])" 2>/dev/null || echo "")
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$NEW_DATE" = "$CUR_ORIGIN_DATE" ]; then
-            echo "ℹ️ 遠端已包含 ${NEW_DATE} 最新收盤資料，排程略過重複推送。"
+          if { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.skip_if_same_date }}" = "true" ]; } && [ "$NEW_DATE" = "$CUR_ORIGIN_DATE" ]; then
+            echo "ℹ️ 遠端已包含 ${NEW_DATE} 最新收盤資料，自動略過重複推送。"
             exit 0
           fi
 
