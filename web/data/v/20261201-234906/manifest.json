@@ -1,7 +1,7 @@
 {
-  "version": "20261201-234756",
+  "version": "20261201-234906",
   "data_date": "2026-12-01",
-  "built_at": "2026-12-01T23:47:56+08:00",
+  "built_at": "2026-12-01T23:49:06+08:00",
   "algorithm_version": "tri_ex_close_gross_v1",
   "source_mode": "official_twse_tpex",
   "sources": [
@@ -18,8 +18,8 @@
   "calendar_days": 1444,
   "warnings": [],
   "files": {
-    "calendar": "data/v/20261201-234756/calendar.json",
-    "catalog": "data/v/20261201-234756/catalog.json",
-    "series_prefix": "data/v/20261201-234756/series/"
+    "calendar": "data/v/20261201-234906/calendar.json",
+    "catalog": "data/v/20261201-234906/catalog.json",
+    "series_prefix": "data/v/20261201-234906/series/"
   }
 }
